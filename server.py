@@ -184,5 +184,5 @@ def get_candles(symbol: str = "^DJI / GC=F", tf: str = "1D", style: str = "stand
         })
     return candles
 
-if os.path.exists("dist"):
-    app.mount("/", StaticFiles(directory="dist", html=True), name="static")
+if os.path.exists("public"):
+    app.mount("/", StaticFiles(directory="public", html=True), name="static")
