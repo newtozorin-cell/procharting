@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ProCharting — NSE & Global Ratio Terminal</title>
+  <link rel="stylesheet" href="./klinecharts-pro.css" />
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: #151517; color: #e0e0e0; font-family: -apple-system, BlinkMacSystemFont, sans-serif; height: 100vh; display: flex; flex-direction: column; }
+    #fyers-bar { background: #1e222d; padding: 6px 14px; display: flex; align-items: center; gap: 10px; border-bottom: 1px solid #2b2b43; font-size: 13px; }
+    #fyers-bar button, #fyers-bar input { padding: 4px 10px; border-radius: 4px; border: 1px solid #363c4e; background: #131722; color: #fff; font-size: 12px; }
+    #fyers-bar button { background: #2962ff; border: none; cursor: pointer; font-weight: 600; }
+    #fyers-bar button:hover { background: #1e53e5; }
+    #status-msg { color: #4caf50; font-weight: 500; }
+    #container { flex: 1; width: 100%; }
+  </style>
+  <script src="https://jsdelivr.net"></script>
+  <script src="./klinecharts-pro.umd.js"></script>
+</head>
+<body>
+  <div id="fyers-bar">
+    <strong>Fyers Daily Auth:</strong>
+    <button onclick="openFyersLogin()">1. Get Auth Code</button>
+    <input id="auth-code" type="text" placeholder="2. Paste Fyers auth_code here..." style="width: 240px;" />
+    <button onclick="saveAuthCode()">3. Connect</button>
+    <span id="status-msg"></span>
+  </div>
+  <div id="container"></div>
+
+  <script>
+    async function openFyersLogin() {
+      const res = await fetch('/api/fyers-login-url');
+      const data = await res.json();
+      if (data.url) window.open(data.url, '_blank');
+    }
+
+    async function saveAuthCode() {
+      const code = document.getElementById('auth-code').value.trim();
+      if (!code) return alert('Please paste the auth_code from the Fyers redirect URL first.');
+      const res = await fetch('/api/set-auth-code?auth_code=' + encodeURIComponent(code), { method: 'POST' });
+      const data = await res.json();
+      document.getElementById('status-msg').textContent = res.ok ? 'Connected! Reloading chart...' : ('Error: ' + JSON.stringify(data.detail));
+      if (res.ok) setTimeout(() => location.reload(), 800);
+    }
+
+    window.onload = function () {
+      const chart = new klinechartspro.KLineChartPro({
+        container: document.getElementById('container'),
+        locale: 'en-US',
+        theme: 'dark',
+        symbol: {
+          exchange: 'RATIO',
+          market: 'index',
+          name: 'Nifty 50 / Spot Gold (XAU)',
+          shortName: 'NIFTY / XAU',
+          ticker: 'NSE:NIFTY50-INDEX / XAUUSD=X',
+          priceCurrency: 'RATIO',
+          type: 'index'
+        },
+        period: { multiplier: 1, timespan: 'day', text: '1D' },
+        datafeed: new klinechartspro.DefaultDatafeed()
+      });
+    };
+  </script>
+</body>
+</html>
