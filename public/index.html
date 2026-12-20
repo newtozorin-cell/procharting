@@ -3,32 +3,60 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ProCharting — NSE & Global Ratio Terminal</title>
+  <title>ProCharting — TradingView-Style Ratio Terminal</title>
   <link rel="stylesheet" href="./klinecharts-pro.css" />
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
-    body { background: #151517; color: #e0e0e0; font-family: -apple-system, BlinkMacSystemFont, sans-serif; height: 100vh; display: flex; flex-direction: column; }
-    #fyers-bar { background: #1e222d; padding: 6px 14px; display: flex; align-items: center; gap: 10px; border-bottom: 1px solid #2b2b43; font-size: 13px; }
-    #fyers-bar button, #fyers-bar input { padding: 4px 10px; border-radius: 4px; border: 1px solid #363c4e; background: #131722; color: #fff; font-size: 12px; }
-    #fyers-bar button { background: #2962ff; border: none; cursor: pointer; font-weight: 600; }
-    #fyers-bar button:hover { background: #1e53e5; }
-    #status-msg { color: #4caf50; font-weight: 500; }
+    body { background: #ffffff; color: #1e222d; font-family: -apple-system, BlinkMacSystemFont, sans-serif; height: 100vh; display: flex; flex-direction: column; }
+    #top-bar { background: #f4f6f9; padding: 6px 12px; display: flex; align-items: center; gap: 8px; border-bottom: 1px solid #dcdfe6; font-size: 12px; flex-wrap: wrap; }
+    #top-bar button, #top-bar input, #top-bar select { padding: 4px 8px; border-radius: 4px; border: 1px solid #cbd2d9; background: #ffffff; color: #1e222d; font-size: 12px; }
+    #top-bar button.primary { background: #2962ff; color: #fff; border: none; cursor: pointer; font-weight: 600; }
+    #top-bar button.primary:hover { background: #1e53e5; }
+    #top-bar button.btn { cursor: pointer; font-weight: 500; }
+    #status-msg { color: #2e7d32; font-weight: 600; }
     #container { flex: 1; width: 100%; }
   </style>
   <script src="./klinecharts.min.js"></script>
   <script src="./klinecharts-pro.umd.js"></script>
 </head>
 <body>
-  <div id="fyers-bar">
-    <strong>Fyers Daily Auth:</strong>
-    <button onclick="openFyersLogin()">1. Get Auth Code</button>
-    <input id="auth-code" type="text" placeholder="2. Paste Fyers auth_code here..." style="width: 240px;" />
-    <button onclick="saveAuthCode()">3. Connect</button>
+  <div id="top-bar">
+    <strong>Fyers:</strong>
+    <button class="primary" onclick="openFyersLogin()">1. Auth Code</button>
+    <input id="auth-code" type="text" placeholder="2. Paste auth_code..." style="width: 150px;" />
+    <button class="primary" onclick="saveAuthCode()">3. Connect</button>
+
+    <span style="border-left:1px solid #ccc; height:18px; margin:0 4px;"></span>
+
+    <strong>Chart Type:</strong>
+    <select id="style-select" onchange="changeChartStyle(this.value)">
+      <option value="standard" selected>Candlesticks / Bars</option>
+      <option value="heikin_ashi">Heikin Ashi</option>
+      <option value="renko">Renko Bricks</option>
+    </select>
+
+    <strong>Custom TF:</strong>
+    <input id="custom-tf" type="text" placeholder="e.g. 7m, 75m, 3D" style="width: 105px;" />
+    <button class="btn" onclick="applyCustomTf()">Apply TF</button>
+    <button class="btn" onclick="clearCustomTf()">Reset</button>
+
+    <strong>Light Theme:</strong>
+    <select id="theme-select" onchange="changeLightTheme(this.value)">
+      <option value="classic" selected>Classic Pure White</option>
+      <option value="cream">Warm Cream (Paper)</option>
+      <option value="slate">Cool Mist Gray</option>
+      <option value="dark">Dark Mode</option>
+    </select>
+
     <span id="status-msg"></span>
   </div>
   <div id="container"></div>
 
   <script>
+    let chartInstance = null;
+    window.__CUSTOM_TF__ = '';
+    window.__CHART_STYLE__ = 'standard';
+
     async function openFyersLogin() {
       const res = await fetch('/api/fyers-login-url');
       const data = await res.json();
@@ -37,24 +65,79 @@
 
     async function saveAuthCode() {
       const code = document.getElementById('auth-code').value.trim();
-      if (!code) return alert('Please paste the auth_code from the Fyers redirect URL first.');
+      if (!code) return alert('Paste the auth_code first.');
       const res = await fetch('/api/set-auth-code?auth_code=' + encodeURIComponent(code), { method: 'POST' });
       const data = await res.json();
-      document.getElementById('status-msg').textContent = res.ok ? 'Connected! Reloading chart...' : ('Error: ' + JSON.stringify(data.detail));
-      if (res.ok) setTimeout(() => location.reload(), 800);
+      document.getElementById('status-msg').textContent = res.ok ? 'Connected!' : ('Error: ' + JSON.stringify(data.detail));
+      if (res.ok) reloadChartData();
+    }
+
+    function reloadChartData() {
+      if (!chartInstance) return;
+      const sym = chartInstance.getSymbol();
+      chartInstance.setSymbol({ ...sym });
+    }
+
+    function changeChartStyle(style) {
+      window.__CHART_STYLE__ = style;
+      reloadChartData();
+    }
+
+    function applyCustomTf() {
+      const val = document.getElementById('custom-tf').value.trim();
+      if (!val) return;
+      window.__CUSTOM_TF__ = val;
+      document.getElementById('status-msg').textContent = 'TF: ' + val;
+      reloadChartData();
+    }
+
+    function clearCustomTf() {
+      window.__CUSTOM_TF__ = '';
+      document.getElementById('custom-tf').value = '';
+      document.getElementById('status-msg').textContent = '';
+      reloadChartData();
+    }
+
+    function changeLightTheme(mode) {
+      if (!chartInstance) return;
+      if (mode === 'dark') {
+        chartInstance.setTheme('dark');
+        document.getElementById('top-bar').style.background = '#1e222d';
+        document.getElementById('top-bar').style.color = '#e0e0e0';
+        return;
+      }
+      chartInstance.setTheme('light');
+      const bgMap = { classic: '#ffffff', cream: '#fdf6e3', slate: '#f1f5f9' };
+      const barMap = { classic: '#f4f6f9', cream: '#eee8d5', slate: '#e2e8f0' };
+      document.getElementById('container').style.background = bgMap[mode];
+      document.getElementById('top-bar').style.background = barMap[mode];
+      document.getElementById('top-bar').style.color = '#1e222d';
     }
 
     window.onload = function () {
-      const chart = new klinechartspro.KLineChartPro({
+      chartInstance = new klinechartspro.KLineChartPro({
         container: document.getElementById('container'),
         locale: 'en-US',
-        theme: 'dark',
+        theme: 'light',
+        periods: [
+          { multiplier: 1, timespan: 'minute', text: '1m' },
+          { multiplier: 3, timespan: 'minute', text: '3m' },
+          { multiplier: 5, timespan: 'minute', text: '5m' },
+          { multiplier: 15, timespan: 'minute', text: '15m' },
+          { multiplier: 30, timespan: 'minute', text: '30m' },
+          { multiplier: 1, timespan: 'hour', text: '1H' },
+          { multiplier: 2, timespan: 'hour', text: '2H' },
+          { multiplier: 4, timespan: 'hour', text: '4H' },
+          { multiplier: 1, timespan: 'day', text: '1D' },
+          { multiplier: 1, timespan: 'week', text: '1W' },
+          { multiplier: 1, timespan: 'month', text: '1M' }
+        ],
         symbol: {
-          exchange: 'RATIO',
+          exchange: 'GLOBAL',
           market: 'index',
-          name: 'Nifty 50 / Spot Gold (XAU)',
-          shortName: 'NIFTY / XAU',
-          ticker: 'NSE:NIFTY50-INDEX / XAUUSD=X',
+          name: 'Dow Jones / Gold Futures (XAU)',
+          shortName: 'DJI / GOLD',
+          ticker: '^DJI / GC=F',
           priceCurrency: 'RATIO',
           type: 'index'
         },
