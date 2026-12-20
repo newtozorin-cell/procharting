@@ -12,7 +12,7 @@ app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], all
 
 FYERS_CLIENT_ID = os.getenv("FYERS_CLIENT_ID", "")
 FYERS_SECRET_KEY = os.getenv("FYERS_SECRET_KEY", "")
-FYERS_REDIRECT_URI = "https://fyers.in"
+FYERS_REDIRECT_URI = os.getenv("FYERS_REDIRECT_URI", "https://127.0.0.1:8080/")
 TOKEN_STORAGE = {"access_token": os.getenv("FYERS_ACCESS_TOKEN", "")}
 
 
