@@ -7,14 +7,45 @@
   <link rel="stylesheet" href="./klinecharts-pro.css" />
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
-    body { background: #ffffff; color: #1e222d; font-family: -apple-system, BlinkMacSystemFont, sans-serif; height: 100vh; display: flex; flex-direction: column; }
-    #top-bar { background: #f4f6f9; padding: 6px 12px; display: flex; align-items: center; gap: 8px; border-bottom: 1px solid #dcdfe6; font-size: 12px; flex-wrap: wrap; }
-    #top-bar button, #top-bar input, #top-bar select { padding: 4px 8px; border-radius: 4px; border: 1px solid #cbd2d9; background: #ffffff; color: #1e222d; font-size: 12px; }
+    body { background: #ffffff; color: #131722; font-family: -apple-system, BlinkMacSystemFont, "Trebuchet MS", Roboto, Ubuntu, sans-serif; height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+    #top-bar { background: #ffffff; padding: 6px 12px; display: flex; align-items: center; gap: 8px; border-bottom: 1px solid #e0e3eb; font-size: 12px; flex-wrap: wrap; z-index: 10; }
+    #top-bar button, #top-bar input, #top-bar select { padding: 4px 8px; border-radius: 4px; border: 1px solid #d1d4dc; background: #ffffff; color: #131722; font-size: 12px; outline: none; }
+    #top-bar input:focus, #top-bar select:focus { border-color: #2962ff; }
     #top-bar button.primary { background: #2962ff; color: #fff; border: none; cursor: pointer; font-weight: 600; }
     #top-bar button.primary:hover { background: #1e53e5; }
-    #top-bar button.btn { cursor: pointer; font-weight: 500; }
-    #status-msg { color: #2e7d32; font-weight: 600; }
-    #container { flex: 1; width: 100%; }
+    #top-bar button.btn { cursor: pointer; font-weight: 500; background: #f0f3fa; border: 1px solid #e0e3eb; }
+    #top-bar button.btn:hover { background: #e0e3eb; }
+    #status-msg { color: #089981; font-weight: 600; }
+    #workspace { flex: 1; display: flex; width: 100%; height: calc(100vh - 40px); position: relative; }
+    #chart-wrap { flex: 1; position: relative; height: 100%; min-width: 0; }
+    #container { width: 100%; height: 100%; }
+    .klinecharts-pro-watermark svg, .klinecharts-pro-watermark img { display: none !important; }
+    #tv-watermark {
+      position: absolute; top: 50%; left: 46%; transform: translate(-50%, -50%);
+      font-size: 36px; font-weight: 700; color: rgba(19, 23, 34, 0.06);
+      pointer-events: none; user-select: none; white-space: nowrap; z-index: 1;
+      text-align: center; letter-spacing: 1px;
+    }
+    #watchlist-panel {
+      width: 250px; background: #ffffff; border-left: 1px solid #e0e3eb;
+      display: flex; flex-direction: column; transition: width 0.15s ease; z-index: 5;
+    }
+    #watchlist-panel.collapsed { width: 0; overflow: hidden; border-left: none; }
+    .wl-header { padding: 10px 12px; font-weight: 700; font-size: 13px; border-bottom: 1px solid #e0e3eb; display: flex; justify-content: space-between; align-items: center; }
+    .wl-add { padding: 8px; border-bottom: 1px solid #e0e3eb; display: flex; gap: 4px; }
+    .wl-add input { flex: 1; padding: 5px 8px; border: 1px solid #d1d4dc; border-radius: 4px; font-size: 12px; }
+    .wl-add button { padding: 5px 10px; background: #2962ff; color: #fff; border: none; border-radius: 4px; cursor: pointer; font-weight: 600; }
+    #wl-list { flex: 1; overflow-y: auto; }
+    .wl-item {
+      padding: 9px 12px; border-bottom: 1px solid #f0f3fa; cursor: pointer;
+      display: flex; justify-content: space-between; align-items: center; font-size: 12px;
+    }
+    .wl-item:hover { background: #f0f3fa; }
+    .wl-item.active { background: #e3effd; border-left: 3px solid #2962ff; font-weight: 600; }
+    .wl-ticker { font-weight: 600; color: #131722; display: block; }
+    .wl-name { font-size: 11px; color: #787b86; }
+    .wl-del { color: #b2b5be; font-weight: bold; padding: 2px 6px; border-radius: 3px; }
+    .wl-del:hover { color: #f23645; background: #fde8ea; }
   </style>
   <script src="./klinecharts.min.js"></script>
   <script src="./klinecharts-pro.umd.js"></script>
@@ -23,39 +54,161 @@
   <div id="top-bar">
     <strong>Fyers:</strong>
     <button class="primary" onclick="openFyersLogin()">1. Auth Code</button>
-    <input id="auth-code" type="text" placeholder="2. Paste auth_code..." style="width: 150px;" />
+    <input id="auth-code" type="text" placeholder="2. Paste auth_code..." style="width: 140px;" />
     <button class="primary" onclick="saveAuthCode()">3. Connect</button>
-
-    <span style="border-left:1px solid #ccc; height:18px; margin:0 4px;"></span>
-
-    <strong>Chart Type:</strong>
+    <span style="border-left:1px solid #e0e3eb; height:18px; margin:0 2px;"></span>
+    <strong>Type:</strong>
     <select id="style-select" onchange="changeChartStyle(this.value)">
-      <option value="standard" selected>Candlesticks / Bars</option>
+      <option value="standard">Candles / Bars</option>
       <option value="heikin_ashi">Heikin Ashi</option>
       <option value="renko">Renko Bricks</option>
     </select>
-
     <strong>Custom TF:</strong>
-    <input id="custom-tf" type="text" placeholder="e.g. 7m, 75m, 3D" style="width: 105px;" />
-    <button class="btn" onclick="applyCustomTf()">Apply TF</button>
+    <input id="custom-tf" type="text" placeholder="e.g. 7m, 75m, 3D" style="width: 100px;" />
+    <button class="btn" onclick="applyCustomTf()">Apply</button>
     <button class="btn" onclick="clearCustomTf()">Reset</button>
-
-    <strong>Light Theme:</strong>
+    <strong>Theme:</strong>
     <select id="theme-select" onchange="changeLightTheme(this.value)">
-      <option value="classic" selected>Classic Pure White</option>
-      <option value="cream">Warm Cream (Paper)</option>
-      <option value="slate">Cool Mist Gray</option>
+      <option value="classic">Pure White (TV)</option>
+      <option value="cream">Warm Cream</option>
+      <option value="slate">Cool Mist</option>
       <option value="dark">Dark Mode</option>
     </select>
-
+    <span style="margin-left:auto;"></span>
     <span id="status-msg"></span>
+    <button class="btn" onclick="toggleWatchlist()">Watchlist</button>
   </div>
-  <div id="container"></div>
-
+  <div id="workspace">
+    <div id="chart-wrap">
+      <div id="tv-watermark">^DJI / GC=F • 1D</div>
+      <div id="container"></div>
+    </div>
+    <div id="watchlist-panel">
+      <div class="wl-header">
+        <span>Ratio Watchlist</span>
+        <span style="font-size:11px; color:#787b86; font-weight:normal;">Click to load</span>
+      </div>
+      <div class="wl-add">
+        <input id="new-ratio-input" type="text" placeholder="e.g. NSE:TCS-EQ / NSE:INFY-EQ" onkeydown="if(event.key==='Enter') addWatchlistItem()" />
+        <button onclick="addWatchlistItem()">+</button>
+      </div>
+      <div id="wl-list"></div>
+    </div>
+  </div>
   <script>
     let chartInstance = null;
-    window.__CUSTOM_TF__ = '';
-    window.__CHART_STYLE__ = 'standard';
+
+    const DEFAULT_WATCHLIST = [
+      { ticker: '^DJI / GC=F', name: 'Dow Jones / Gold (XAU)' },
+      { ticker: 'NSE:NIFTY50-INDEX / GC=F', name: 'Nifty 50 / Gold (XAU)' },
+      { ticker: 'NSE:NIFTY50-INDEX / NSE:GOLDBEES-EQ', name: 'Nifty 50 / Gold BeES ETF' },
+      { ticker: 'NSE:NIFTY50-INDEX / ^DJI', name: 'Nifty 50 / Dow Jones' },
+      { ticker: 'NSE:NIFTYBANK-INDEX / NSE:NIFTY50-INDEX', name: 'Bank Nifty / Nifty 50' },
+      { ticker: 'NSE:NIFTYIT-INDEX / NSE:NIFTY50-INDEX', name: 'Nifty IT / Nifty 50' }
+    ];
+
+    const savedState = JSON.parse(localStorage.getItem('procharting_state') || '{}');
+    let watchlist = savedState.watchlist || DEFAULT_WATCHLIST;
+    let activeTicker = savedState.activeTicker || '^DJI / GC=F';
+    let activeName = savedState.activeName || 'Dow Jones / Gold (XAU)';
+    window.__CUSTOM_TF__ = savedState.customTf || '';
+    window.__CHART_STYLE__ = savedState.chartStyle || 'standard';
+    let activeTheme = savedState.theme || 'classic';
+
+    function saveState() {
+      localStorage.setItem('procharting_state', JSON.stringify({
+        watchlist: watchlist,
+        activeTicker: activeTicker,
+        activeName: activeName,
+        customTf: window.__CUSTOM_TF__,
+        chartStyle: window.__CHART_STYLE__,
+        theme: activeTheme
+      }));
+    }
+
+    function updateWatermark() {
+      const tfLabel = window.__CUSTOM_TF__ || (chartInstance ? chartInstance.getPeriod().text : '1D');
+      document.getElementById('tv-watermark').textContent = activeTicker + ' • ' + tfLabel;
+    }
+
+    function renderWatchlist() {
+      const listEl = document.getElementById('wl-list');
+      listEl.innerHTML = '';
+      watchlist.forEach(function (item, idx) {
+        const div = document.createElement('div');
+        div.className = 'wl-item' + (item.ticker === activeTicker ? ' active' : '');
+
+        const infoDiv = document.createElement('div');
+        infoDiv.style.flex = '1';
+        infoDiv.onclick = function () { selectSymbol(item.ticker, item.name); };
+
+        const tSpan = document.createElement('span');
+        tSpan.className = 'wl-ticker';
+        tSpan.textContent = item.ticker;
+
+        const nSpan = document.createElement('span');
+        nSpan.className = 'wl-name';
+        nSpan.textContent = item.name;
+
+        infoDiv.appendChild(tSpan);
+        infoDiv.appendChild(nSpan);
+
+        const delSpan = document.createElement('span');
+        delSpan.className = 'wl-del';
+        delSpan.title = 'Remove';
+        delSpan.textContent = '✕';
+        delSpan.onclick = function (e) {
+          e.stopPropagation();
+          removeWatchlistItem(idx);
+        };
+
+        div.appendChild(infoDiv);
+        div.appendChild(delSpan);
+        listEl.appendChild(div);
+      });
+    }
+
+    function selectSymbol(ticker, name) {
+      activeTicker = ticker;
+      activeName = name || ticker;
+      saveState();
+      renderWatchlist();
+      updateWatermark();
+      if (chartInstance) {
+        chartInstance.setSymbol({
+          exchange: ticker.indexOf(':') !== -1 ? 'NSE' : 'GLOBAL',
+          market: 'index',
+          name: activeName,
+          shortName: ticker,
+          ticker: ticker,
+          priceCurrency: 'RATIO',
+          type: 'index'
+        });
+      }
+    }
+
+    function addWatchlistItem() {
+      const inp = document.getElementById('new-ratio-input');
+      const val = inp.value.trim();
+      if (!val) return;
+      const exists = watchlist.some(function (w) { return w.ticker.toLowerCase() === val.toLowerCase(); });
+      if (!exists) {
+        watchlist.unshift({ ticker: val, name: 'Custom Ratio' });
+      }
+      inp.value = '';
+      selectSymbol(val, 'Custom Ratio');
+    }
+
+    function removeWatchlistItem(idx) {
+      watchlist.splice(idx, 1);
+      saveState();
+      renderWatchlist();
+    }
+
+    function toggleWatchlist() {
+      document.getElementById('watchlist-panel').classList.toggle('collapsed');
+      setTimeout(function () { window.dispatchEvent(new Event('resize')); }, 180);
+    }
 
     async function openFyersLogin() {
       const res = await fetch('/api/fyers-login-url');
@@ -68,57 +221,86 @@
       if (!code) return alert('Paste the auth_code first.');
       const res = await fetch('/api/set-auth-code?auth_code=' + encodeURIComponent(code), { method: 'POST' });
       const data = await res.json();
-      document.getElementById('status-msg').textContent = res.ok ? 'Connected!' : ('Error: ' + JSON.stringify(data.detail));
-      if (res.ok) reloadChartData();
-    }
-
-    function reloadChartData() {
-      if (!chartInstance) return;
-      const sym = chartInstance.getSymbol();
-      chartInstance.setSymbol({ ...sym });
+      document.getElementById('status-msg').textContent = res.ok ? 'Fyers Connected!' : ('Error: ' + JSON.stringify(data.detail));
+      if (res.ok) selectSymbol(activeTicker, activeName);
     }
 
     function changeChartStyle(style) {
       window.__CHART_STYLE__ = style;
-      reloadChartData();
+      saveState();
+      selectSymbol(activeTicker, activeName);
     }
 
     function applyCustomTf() {
       const val = document.getElementById('custom-tf').value.trim();
       if (!val) return;
       window.__CUSTOM_TF__ = val;
-      document.getElementById('status-msg').textContent = 'TF: ' + val;
-      reloadChartData();
+      saveState();
+      updateWatermark();
+      selectSymbol(activeTicker, activeName);
     }
 
     function clearCustomTf() {
       window.__CUSTOM_TF__ = '';
       document.getElementById('custom-tf').value = '';
-      document.getElementById('status-msg').textContent = '';
-      reloadChartData();
+      saveState();
+      updateWatermark();
+      selectSymbol(activeTicker, activeName);
+    }
+
+    function applyTradingViewStyles(isDark) {
+      if (!chartInstance) return;
+      chartInstance.setStyles({
+        grid: {
+          horizontal: { color: isDark ? '#2a2e39' : '#f0f3fa' },
+          vertical: { color: isDark ? '#2a2e39' : '#f0f3fa' }
+        },
+        candle: {
+          bar: {
+            upColor: '#089981',
+            downColor: '#f23645',
+            upBorderColor: '#089981',
+            downBorderColor: '#f23645',
+            upWickColor: '#089981',
+            downWickColor: '#f23645'
+          }
+        }
+      });
     }
 
     function changeLightTheme(mode) {
+      activeTheme = mode;
+      saveState();
       if (!chartInstance) return;
+      const wm = document.getElementById('tv-watermark');
       if (mode === 'dark') {
         chartInstance.setTheme('dark');
-        document.getElementById('top-bar').style.background = '#1e222d';
-        document.getElementById('top-bar').style.color = '#e0e0e0';
+        applyTradingViewStyles(true);
+        document.getElementById('top-bar').style.background = '#131722';
+        document.getElementById('top-bar').style.color = '#d1d4dc';
+        wm.style.color = 'rgba(255, 255, 255, 0.06)';
         return;
       }
       chartInstance.setTheme('light');
+      applyTradingViewStyles(false);
       const bgMap = { classic: '#ffffff', cream: '#fdf6e3', slate: '#f1f5f9' };
-      const barMap = { classic: '#f4f6f9', cream: '#eee8d5', slate: '#e2e8f0' };
+      const barMap = { classic: '#ffffff', cream: '#eee8d5', slate: '#e2e8f0' };
       document.getElementById('container').style.background = bgMap[mode];
       document.getElementById('top-bar').style.background = barMap[mode];
-      document.getElementById('top-bar').style.color = '#1e222d';
+      document.getElementById('top-bar').style.color = '#131722';
+      wm.style.color = 'rgba(19, 23, 34, 0.06)';
     }
 
     window.onload = function () {
+      document.getElementById('style-select').value = window.__CHART_STYLE__;
+      document.getElementById('custom-tf').value = window.__CUSTOM_TF__;
+      document.getElementById('theme-select').value = activeTheme;
+
       chartInstance = new klinechartspro.KLineChartPro({
         container: document.getElementById('container'),
         locale: 'en-US',
-        theme: 'light',
+        theme: activeTheme === 'dark' ? 'dark' : 'light',
+        watermark: '',
         periods: [
           { multiplier: 1, timespan: 'minute', text: '1m' },
           { multiplier: 3, timespan: 'minute', text: '3m' },
@@ -133,17 +315,21 @@
           { multiplier: 1, timespan: 'month', text: '1M' }
         ],
         symbol: {
-          exchange: 'GLOBAL',
+          exchange: activeTicker.indexOf(':') !== -1 ? 'NSE' : 'GLOBAL',
           market: 'index',
-          name: 'Dow Jones / Gold Futures (XAU)',
-          shortName: 'DJI / GOLD',
-          ticker: '^DJI / GC=F',
+          name: activeName,
+          shortName: activeTicker,
+          ticker: activeTicker,
           priceCurrency: 'RATIO',
           type: 'index'
         },
         period: { multiplier: 1, timespan: 'day', text: '1D' },
         datafeed: new klinechartspro.DefaultDatafeed()
       });
+
+      changeLightTheme(activeTheme);
+      renderWatchlist();
+      updateWatermark();
     };
   </script>
 </body>
